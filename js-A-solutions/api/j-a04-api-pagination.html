@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J-A04 API Pagination</title><style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}
+.bar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}input,select,button{padding:.5rem;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem}
+.card{border:1px solid #ddd;border-radius:8px;padding:.75rem;cursor:pointer}.card img{max-width:100%;height:110px;object-fit:contain}
+#status{min-height:1.5em}.error{color:#b00020}.muted{color:#666}
+pre{background:#f4f4f4;padding:.75rem;overflow:auto}
+</style></head><body>
+<h1>Posts (API pagination)</h1>
+<p id="status" role="status"></p>
+<ul id="list"></ul>
+<div class="bar"><button id="prev">Previous</button><span id="pageInfo"></span><button id="next">Next</button></div>
+<script>
+const API = 'https://jsonplaceholder.typicode.com/posts';
+const LIMIT = 10;
+let page = 1, totalPages = 10;      // fallback: this API has 100 posts
+const $ = s => document.querySelector(s);
+
+async function loadPage() {
+  $('#status').className = ''; $('#status').textContent = 'Loading...';
+  $('#prev').disabled = $('#next').disabled = true;
+  try {
+    const response = await fetch(API + '?_page=' + page + '&_limit=' + LIMIT);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const total = Number(response.headers.get('x-total-count'));
+    if (total) totalPages = Math.ceil(total / LIMIT);
+    const posts = await response.json();
+    const list = $('#list'); list.replaceChildren();
+    if (posts.length === 0) { $('#status').textContent = 'No posts on this page.'; }
+    else $('#status').textContent = '';
+    for (const p of posts) { const li = document.createElement('li'); li.textContent = p.id + '. ' + p.title; list.append(li); }
+  } catch (err) {
+    console.error(err);
+    $('#status').className = 'error'; $('#status').textContent = 'Unable to load this page.';
+  } finally {
+    $('#pageInfo').textContent = 'Page ' + page + ' of ' + totalPages;
+    $('#prev').disabled = page <= 1; $('#next').disabled = page >= totalPages;
+  }
+}
+$('#prev').addEventListener('click', () => { if (page > 1) { page--; loadPage(); } });
+$('#next').addEventListener('click', () => { if (page < totalPages) { page++; loadPage(); } });
+loadPage();
+</script></body></html>

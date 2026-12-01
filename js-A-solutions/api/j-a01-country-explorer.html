@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J-A01 Country Explorer</title><style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}
+.bar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}input,select,button{padding:.5rem;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem}
+.card{border:1px solid #ddd;border-radius:8px;padding:.75rem;cursor:pointer}.card img{max-width:100%;height:110px;object-fit:contain}
+#status{min-height:1.5em}.error{color:#b00020}.muted{color:#666}
+pre{background:#f4f4f4;padding:.75rem;overflow:auto}
+</style></head><body>
+<h1>Country Explorer</h1>
+<div class="bar"><input id="search" type="search" placeholder="Search country..."><select id="region"><option value="all">All regions</option></select><button id="retry" hidden>Retry</button></div>
+<p id="status" role="status"></p>
+<div id="grid" class="grid"></div>
+<script>
+const API = 'https://restcountries.com/v3.1/all?fields=name,flags,region,capital,population';
+let countries = [];
+const $ = s => document.querySelector(s);
+
+async function loadCountries() {
+  $('#status').className = ''; $('#status').textContent = 'Loading...'; $('#retry').hidden = true; $('#grid').replaceChildren();
+  try {
+    const response = await fetch(API);
+    if (!response.ok) throw new Error('HTTP ' + response.status);   // fetch does NOT throw on 404/500
+    countries = await response.json();
+    countries.sort((a, b) => a.name.common.localeCompare(b.name.common));
+    fillRegions(); $('#status').textContent = ''; render();
+  } catch (err) {
+    console.error(err);
+    $('#status').className = 'error'; $('#status').textContent = 'Unable to load countries. Check your connection and try again.';
+    $('#retry').hidden = false;
+  }
+}
+function fillRegions() {
+  const regions = [...new Set(countries.map(c => c.region).filter(Boolean))].sort();
+  $('#region').replaceChildren(new Option('All regions', 'all'), ...regions.map(r => new Option(r, r)));
+}
+function render() {
+  const q = $('#search').value.trim().toLowerCase(), region = $('#region').value;
+  const shown = countries.filter(c => c.name.common.toLowerCase().includes(q) && (region === 'all' || c.region === region));
+  const grid = $('#grid'); grid.replaceChildren();
+  if (countries.length && shown.length === 0) { $('#status').className = 'muted'; $('#status').textContent = 'No countries match your search.'; return; }
+  if (countries.length) $('#status').textContent = shown.length + ' countries';
+  for (const c of shown) {
+    const card = document.createElement('article'); card.className = 'card';
+    const img = document.createElement('img'); img.src = c.flags.png; img.alt = c.flags.alt || 'Flag of ' + c.name.common; img.loading = 'lazy';
+    const h = document.createElement('h3'); h.textContent = c.name.common;
+    const p = document.createElement('p'); p.className = 'muted';
+    p.textContent = (c.capital?.[0] ?? 'No capital') + ' | ' + c.region + ' | ' + c.population.toLocaleString();
+    card.append(img, h, p); grid.append(card);
+  }
+}
+$('#search').addEventListener('input', render);
+$('#region').addEventListener('change', render);
+$('#retry').addEventListener('click', loadCountries);
+loadCountries();
+</script></body></html>

@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J-I05 Student Manager</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem}
+form{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+input,select,button{padding:.5rem;font:inherit}
+ul{list-style:none;padding:0}li{display:flex;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid #ddd}
+li span.grow{flex:1}.done{text-decoration:line-through;color:#888}
+#msg{color:#b00020;min-height:1.2em}.muted{color:#666}
+</style></head><body>
+<h1>Student Manager</h1>
+<form id="form"><input id="name" placeholder="Student name" autocomplete="off"><input id="score" type="number" min="0" max="100" placeholder="Score (0-100)"><button id="submit">Add</button><button type="button" id="cancel" hidden>Cancel</button></form>
+<p id="msg" role="alert"></p>
+<label>Status: <select id="filter"><option value="all">All</option><option value="Pass">Pass</option><option value="Fail">Fail</option></select></label>
+<label>Grade: <select id="gradeFilter"><option value="all">All</option><option>A</option><option>B</option><option>C</option><option>D</option><option>F</option></select></label>
+<p id="stats" class="muted"></p>
+<ul id="list"></ul><p id="empty" class="muted" hidden>No students found.</p>
+<script>
+const KEY = 'j-i05-students';
+const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } };
+const save = () => localStorage.setItem(KEY, JSON.stringify(students));
+let students = load(), statusFilter = 'all', gradeFilter = 'all', editId = null;
+const $ = s => document.querySelector(s);
+function el(tag, text, attrs = {}) { const e = document.createElement(tag); if (text) e.textContent = text; Object.assign(e, attrs); return e; }
+const gradeOf = s => s >= 90 ? 'A' : s >= 80 ? 'B' : s >= 70 ? 'C' : s >= 60 ? 'D' : 'F';
+const statusOf = s => s >= 60 ? 'Pass' : 'Fail';
+
+function render() {
+  const list = $('#list'); list.replaceChildren();
+  const shown = students.filter(s => (statusFilter === 'all' || statusOf(s.score) === statusFilter) && (gradeFilter === 'all' || gradeOf(s.score) === gradeFilter));
+  $('#empty').hidden = shown.length > 0;
+  const avg = shown.length ? shown.reduce((t, s) => t + s.score, 0) / shown.length : 0;
+  $('#stats').textContent = 'Showing ' + shown.length + ' student(s) | Average: ' + avg.toFixed(1);
+  for (const s of shown) {
+    const li = el('li'); li.dataset.id = s.id;
+    const edit = el('button', 'Edit'); edit.dataset.action = 'edit';
+    const del = el('button', 'Delete'); del.dataset.action = 'delete';
+    li.append(el('span', s.name, { className: 'grow' }), el('span', s.score + ' (' + gradeOf(s.score) + ' - ' + statusOf(s.score) + ')'), edit, del);
+    list.append(li);
+  }
+}
+function resetForm() { editId = null; $('#form').reset(); $('#submit').textContent = 'Add'; $('#cancel').hidden = true; }
+
+$('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#name').value.trim(), raw = $('#score').value, score = Number(raw);
+  if (!name || raw === '' || !Number.isFinite(score) || score < 0 || score > 100) { $('#msg').textContent = 'Name is required and score must be between 0 and 100.'; return; }
+  $('#msg').textContent = '';
+  if (editId) students = students.map(s => s.id === editId ? { ...s, name, score } : s);
+  else students = [...students, { id: Date.now(), name, score }];
+  save(); resetForm(); render();
+});
+$('#cancel').addEventListener('click', resetForm);
+$('#filter').addEventListener('change', e => { statusFilter = e.target.value; render(); });
+$('#gradeFilter').addEventListener('change', e => { gradeFilter = e.target.value; render(); });
+$('#list').addEventListener('click', e => {
+  const action = e.target.dataset.action; if (!action) return;
+  const id = Number(e.target.closest('li').dataset.id);
+  if (action === 'delete') { students = students.filter(s => s.id !== id); if (editId === id) resetForm(); save(); render(); }
+  if (action === 'edit') { const s = students.find(s => s.id === id); editId = id; $('#name').value = s.name; $('#score').value = s.score; $('#submit').textContent = 'Update'; $('#cancel').hidden = false; }
+});
+render();
+</script></body></html>

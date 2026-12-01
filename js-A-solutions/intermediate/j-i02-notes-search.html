@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J-I02 Notes</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem}
+form{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+input,select,button{padding:.5rem;font:inherit}
+ul{list-style:none;padding:0}li{display:flex;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid #ddd}
+li span.grow{flex:1}.done{text-decoration:line-through;color:#888}
+#msg{color:#b00020;min-height:1.2em}.muted{color:#666}
+</style></head><body>
+<h1>Notes</h1>
+<input id="search" type="search" placeholder="Search notes..." style="width:100%;margin-bottom:1rem">
+<form id="form"><input id="title" placeholder="Title" autocomplete="off"><input id="body" placeholder="Body" autocomplete="off" style="flex:1"><button id="submit">Add</button><button type="button" id="cancel" hidden>Cancel</button></form>
+<p id="msg" role="alert"></p>
+<ul id="list"></ul><p id="empty" class="muted" hidden></p>
+<script>
+const KEY = 'j-i02-notes';
+const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } };
+const save = () => localStorage.setItem(KEY, JSON.stringify(notes));
+let notes = load(), query = '', editId = null;
+const $ = s => document.querySelector(s);
+const form = $('#form'), title = $('#title'), body = $('#body'), msg = $('#msg'), list = $('#list'), empty = $('#empty'), submit = $('#submit'), cancel = $('#cancel');
+function el(tag, text, attrs = {}) { const e = document.createElement(tag); if (text) e.textContent = text; Object.assign(e, attrs); return e; }
+
+function render() {
+  list.replaceChildren();
+  const q = query.trim().toLowerCase();
+  const shown = notes.filter(n => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q));
+  empty.hidden = shown.length > 0;
+  empty.textContent = notes.length ? 'No notes match your search.' : 'No notes yet.';
+  for (const n of shown) {
+    const li = el('li'); li.dataset.id = n.id;
+    const text = el('span', '', { className: 'grow' });
+    text.append(el('strong', n.title), document.createElement('br'), document.createTextNode(n.body));
+    const edit = el('button', 'Edit'); edit.dataset.action = 'edit';
+    const del = el('button', 'Delete'); del.dataset.action = 'delete';
+    li.append(text, edit, del); list.append(li);
+  }
+}
+function resetForm() { editId = null; form.reset(); submit.textContent = 'Add'; cancel.hidden = true; }
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const t = title.value.trim(), b = body.value.trim();
+  if (!t || !b) { msg.textContent = 'Title and body are required.'; return; }
+  msg.textContent = '';
+  if (editId) notes = notes.map(n => n.id === editId ? { ...n, title: t, body: b } : n);
+  else notes = [{ id: Date.now(), title: t, body: b }, ...notes];
+  save(); resetForm(); render();
+});
+cancel.addEventListener('click', resetForm);
+$('#search').addEventListener('input', e => { query = e.target.value; render(); });  // live search
+list.addEventListener('click', e => {
+  const action = e.target.dataset.action; if (!action) return;
+  const id = Number(e.target.closest('li').dataset.id);
+  if (action === 'delete') { notes = notes.filter(n => n.id !== id); if (editId === id) resetForm(); save(); render(); }
+  if (action === 'edit') { const n = notes.find(n => n.id === id); editId = id; title.value = n.title; body.value = n.body; submit.textContent = 'Update'; cancel.hidden = false; title.focus(); }
+});
+render();
+</script></body></html>

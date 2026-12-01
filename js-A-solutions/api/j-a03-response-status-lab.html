@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J-A03 Response Status Lab</title><style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}
+.bar{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}input,select,button{padding:.5rem;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem}
+.card{border:1px solid #ddd;border-radius:8px;padding:.75rem;cursor:pointer}.card img{max-width:100%;height:110px;object-fit:contain}
+#status{min-height:1.5em}.error{color:#b00020}.muted{color:#666}
+pre{background:#f4f4f4;padding:.75rem;overflow:auto}
+</style></head><body>
+<h1>Response Status Lab</h1>
+<p class="muted">Works offline: a fake fetch returns real <code>Response</code> objects so you can see how each outcome behaves.</p>
+<div class="bar"><button data-scenario="200">200 OK</button><button data-scenario="404">404 Not Found</button><button data-scenario="500">500 Server Error</button><button data-scenario="network">Network failure</button></div>
+<p id="status" role="status"></p><pre id="out"></pre>
+<script>
+const $ = s => document.querySelector(s);
+
+// simulated fetch: returns a Response for HTTP outcomes, rejects for network failure
+function mockFetch(scenario) {
+  return new Promise((resolve, reject) => setTimeout(() => {
+    if (scenario === 'network') return reject(new TypeError('Failed to fetch'));
+    const status = Number(scenario);
+    const body = status === 200 ? { id: 1, name: 'Sample item' } : { error: 'Something went wrong' };
+    resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+  }, 400));
+}
+const MESSAGES = { 404: 'The item was not found.', 500: 'The server had a problem. Please try again later.' };
+
+async function run(scenario) {
+  $('#status').className = ''; $('#status').textContent = 'Loading...'; $('#out').textContent = '';
+  try {
+    const response = await mockFetch(scenario);   // swap with fetch('https://...') for a real API
+    if (!response.ok) {                            // HTTP errors resolve normally, so check manually
+      const err = new Error('HTTP ' + response.status); err.status = response.status; throw err;
+    }
+    const data = await response.json();
+    $('#status').textContent = 'Success (' + response.status + ')';
+    $('#out').textContent = JSON.stringify(data, null, 2);
+  } catch (err) {
+    $('#status').className = 'error';
+    if (err.status) $('#status').textContent = MESSAGES[err.status] ?? 'Request failed (' + err.status + ').';
+    else $('#status').textContent = 'Network problem. Check your connection.';
+    $('#out').textContent = String(err);
+  } finally {
+    console.log('Request finished:', scenario);    // finally runs for success and failure
+  }
+}
+document.addEventListener('click', e => { if (e.target.dataset.scenario) run(e.target.dataset.scenario); });
+</script></body></html>

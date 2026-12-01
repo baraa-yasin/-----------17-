@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J-I01 Todo CRUD</title><style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem}
+form{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+input,select,button{padding:.5rem;font:inherit}
+ul{list-style:none;padding:0}li{display:flex;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid #ddd}
+li span.grow{flex:1}.done{text-decoration:line-through;color:#888}
+#msg{color:#b00020;min-height:1.2em}.muted{color:#666}
+</style></head><body>
+<h1>Todo</h1>
+<form id="form"><input id="title" placeholder="New task" autocomplete="off"><button id="submit">Add</button><button type="button" id="cancel" hidden>Cancel</button></form>
+<p id="msg" role="alert"></p>
+<div><button data-filter="all">All</button> <button data-filter="active">Active</button> <button data-filter="done">Done</button></div>
+<ul id="list"></ul><p id="empty" class="muted" hidden>No tasks to show.</p>
+<script>
+const KEY = 'j-i01-todos';
+const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(d) ? d : []; } catch { return []; } };
+const save = () => localStorage.setItem(KEY, JSON.stringify(todos));
+let todos = load(), filter = 'all', editId = null;
+
+const form = document.querySelector('#form'), title = document.querySelector('#title'),
+  msg = document.querySelector('#msg'), list = document.querySelector('#list'),
+  empty = document.querySelector('#empty'), submit = document.querySelector('#submit'),
+  cancel = document.querySelector('#cancel');
+
+function el(tag, text, attrs = {}) { const e = document.createElement(tag); if (text) e.textContent = text; Object.assign(e, attrs); return e; }
+
+function render() {
+  list.replaceChildren();
+  const shown = todos.filter(t => filter === 'all' || (filter === 'done') === t.done);
+  empty.hidden = shown.length > 0;
+  for (const t of shown) {
+    const li = el('li'); li.dataset.id = t.id;
+    const cb = el('input', '', { type: 'checkbox', checked: t.done }); cb.dataset.action = 'toggle';
+    const span = el('span', t.title, { className: 'grow' + (t.done ? ' done' : '') });
+    const edit = el('button', 'Edit'); edit.dataset.action = 'edit';
+    const del = el('button', 'Delete'); del.dataset.action = 'delete';
+    li.append(cb, span, edit, del); list.append(li);
+  }
+}
+function resetForm() { editId = null; form.reset(); submit.textContent = 'Add'; cancel.hidden = true; }
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const value = title.value.trim();
+  if (!value) { msg.textContent = 'Task title is required.'; return; }
+  msg.textContent = '';
+  if (editId) todos = todos.map(t => t.id === editId ? { ...t, title: value } : t);
+  else todos = [...todos, { id: Date.now(), title: value, done: false }];
+  save(); resetForm(); render();
+});
+cancel.addEventListener('click', resetForm);
+list.addEventListener('click', e => {
+  const action = e.target.dataset.action; if (!action) return;
+  const id = Number(e.target.closest('li').dataset.id);
+  if (action === 'toggle') todos = todos.map(t => t.id === id ? { ...t, done: !t.done } : t);
+  if (action === 'delete') { todos = todos.filter(t => t.id !== id); if (editId === id) resetForm(); }
+  if (action === 'edit') { const t = todos.find(t => t.id === id); editId = id; title.value = t.title; submit.textContent = 'Update'; cancel.hidden = false; title.focus(); return; }
+  save(); render();
+});
+document.addEventListener('click', e => { if (e.target.dataset.filter) { filter = e.target.dataset.filter; render(); } });
+render();
+</script></body></html>
